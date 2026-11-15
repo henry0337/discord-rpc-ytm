@@ -14,7 +14,7 @@ export interface Language {
 
 export const LANGUAGES: readonly Language[] = [
   { code: 'en', name: 'English', playButton: 'Play on YouTube Music', repository: 'GitHub Repository', playing: 'Playing', paused: 'Paused' },
-  { code: 'vi', name: 'Tiếng Việt', playButton: 'Phát trên YouTube Music', repository: 'Kho mã nguồn GitHub', playing: 'Đang phát', paused: 'Tạm dừng' },
+  { code: 'vi', name: 'Tiếng Việt', playButton: 'Phát trên YouTube Music', repository: 'Kho lưu trữ GitHub', playing: 'Đang phát', paused: 'Tạm dừng' },
   { code: 'ja', name: '日本語', playButton: 'YouTube Music で再生', repository: 'GitHub リポジトリ', playing: '再生中', paused: '一時停止中' },
   { code: 'ko', name: '한국어', playButton: 'YouTube Music 에서 재생', repository: 'GitHub 리포지토리', playing: '재생 중', paused: '일시중지됨' },
   { code: 'zh-CN', name: '简体中文', playButton: '在 YouTube Music 播放', repository: 'GitHub 存储库', playing: '播放中', paused: '已暂停' },

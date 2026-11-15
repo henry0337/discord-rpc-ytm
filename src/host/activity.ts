@@ -37,6 +37,8 @@ export function buildActivity(track: Track): SetActivity {
     activity.endTimestamp = track.endTimestampMs;
   }
 
+  // The play button's link is the track's own page, so the title can lead there too.
+  if (track.button) activity.detailsUrl = track.button.url;
   if (track.artist) activity.state = fitText(track.artist);
   if (track.artist && track.artistUrl) activity.stateUrl = track.artistUrl;
   if (track.artworkUrl) activity.largeImageKey = track.artworkUrl;

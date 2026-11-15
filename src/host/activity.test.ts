@@ -23,6 +23,7 @@ test('buildActivity shows a Listening activity with clickable artist and artwork
   assert.deepEqual(buildActivity(track), {
     type: 2,
     details: 'Miss You (Sped Up)',
+    detailsUrl: 'https://music.youtube.com/watch?v=abc',
     state: 'TRVNSPORTER, Narvent, SKVLENT',
     stateUrl: 'https://music.youtube.com/channel/UCvG6SZfCwSCCjifUpGHw1EA',
     largeImageKey: 'https://yt3.googleusercontent.com/abc=w544-h544-l90-rj',
@@ -68,6 +69,13 @@ test('buildActivity omits the artwork when the track has none', () => {
   const activity = buildActivity({ ...track, artworkUrl: null });
 
   assert.equal('largeImageKey' in activity, false);
+});
+
+test('buildActivity leaves the title unlinked when the track has no play button', () => {
+  const activity = buildActivity({ ...track, button: null });
+
+  assert.equal(activity.details, 'Miss You (Sped Up)');
+  assert.equal('detailsUrl' in activity, false);
 });
 
 test('buildActivity leaves the artist line unlinked when the artist has no channel', () => {
