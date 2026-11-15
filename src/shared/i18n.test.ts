@@ -92,7 +92,7 @@ test('every language words the repository button within the length Discord allow
 
 test('repositoryButtonLabel localises through resolveLanguage', () => {
   assert.equal(repositoryButtonLabel('en'), 'GitHub Repository');
-  assert.equal(repositoryButtonLabel('vi-VN'), 'Kho mã nguồn GitHub');
+  assert.equal(repositoryButtonLabel('vi-VN'), 'Kho lưu trữ GitHub');
   assert.equal(repositoryButtonLabel('xx'), 'GitHub Repository');
 });
 
