@@ -7,7 +7,8 @@ import type { Status } from './status.ts';
 // Everything the popup decides about what to show lives here, as plain data, so it can be tested
 // without a browser. popup.ts only turns this into DOM.
 
-export type Tone = 'ok' | 'warn' | 'bad' | 'off';
+/** `busy`: something is in progress. */
+export type Tone = 'ok' | 'warn' | 'bad' | 'off' | 'busy';
 
 export interface Pill {
   tone: Tone;
@@ -22,6 +23,8 @@ export interface Banner {
   command: string | null;
   /** Technical detail, such as the browser's error message. */
   detail: string | null;
+  /** Offers a "Reconnect to Discord" button; `busy` while the attempt is under way. */
+  reconnect: 'idle' | 'busy' | null;
 }
 
 /** The "On Discord (Preview)" card, drawn like the activity other people see. */
@@ -39,6 +42,7 @@ export interface Card {
   /** Every button Discord shows on the activity. */
   buttons: TrackButton[];
   progress: boolean;
+  paused: boolean;
   /** Dimmed when Discord is not showing it right now. */
   dim: boolean;
 }
@@ -53,6 +57,7 @@ export interface PopupModel {
 }
 
 const INSTALL_COMMAND = 'npm run install-host';
+const NOT_SHOWING_LINE = 'Not showing on Discord right now';
 
 function hostPill(status: Status): Pill {
   if (status.host === 'connected') return { tone: 'ok', text: 'Connected' };
@@ -62,7 +67,8 @@ function hostPill(status: Status): Pill {
 
 function discordPill(status: Status): Pill {
   if (status.host !== 'connected') return { tone: 'off', text: 'Unknown' };
-  return status.discordConnected ? { tone: 'ok', text: 'Connected' } : { tone: 'warn', text: 'Not running' };
+  if (status.discordConnected) return { tone: 'ok', text: 'Connected' };
+  return status.reconnecting ? { tone: 'busy', text: 'Reconnecting…' } : { tone: 'warn', text: 'Disconnected' };
 }
 
 function bannerFor(status: Status): Banner | null {
@@ -73,23 +79,32 @@ function bannerFor(status: Status): Banner | null {
       body: 'The extension needs it to reach Discord.',
       command: INSTALL_COMMAND,
       detail: status.hostError,
+      reconnect: null,
     };
   }
   if (status.host === 'connected' && !status.discordConnected) {
     return {
       tone: 'warn',
-      title: 'Discord is not running.',
-      body: 'Open it and your status appears on its own.',
+      title: "Can't reach Discord.",
+      body: status.reconnecting
+        ? 'Trying again. This usually takes a few seconds.'
+        : 'Your status is hidden for now. Make sure Discord is open, then try again.',
       command: null,
       detail: null,
+      reconnect: status.reconnecting ? 'busy' : 'idle',
     };
   }
   return null;
 }
 
-function cardFor(now: Track, shown: boolean): Card {
+/** Whether Discord is showing the activity right now: it must be switched on and Discord reachable. */
+function isOnDiscord(status: Status): boolean {
+  return status.shown && !(status.host === 'connected' && !status.discordConnected);
+}
+
+function cardFor(now: Track, onDiscord: boolean): Card {
   return {
-    header: HEADER_LINE,
+    header: onDiscord ? HEADER_LINE : NOT_SHOWING_LINE,
     title: now.title,
     artist: now.artist,
     artistUrl: now.artistUrl,
@@ -99,12 +114,14 @@ function cardFor(now: Track, shown: boolean): Card {
     playbackText: now.playbackText,
     buttons: activityButtons(now.button, now.repositoryLabel),
     progress: now.startTimestampMs !== null && now.endTimestampMs !== null,
-    dim: !shown,
+    paused: now.paused,
+    dim: !onDiscord,
   };
 }
 
 function noteFor(status: Status): string {
   if (!status.settings.enabled) return 'Off. Nothing is shown on Discord.';
+  if (!isOnDiscord(status)) return ''; // The banner already explains why.
   return 'This is what others see. Discord does not show you your own buttons.';
 }
 
@@ -118,7 +135,7 @@ export function buildPopupModel(status: Status): PopupModel {
   return {
     health: { host: hostPill(status), discord: discordPill(status) },
     banner: bannerFor(status),
-    card: status.now ? cardFor(status.now, status.shown) : null,
+    card: status.now ? cardFor(status.now, isOnDiscord(status)) : null,
     note: status.now ? noteFor(status) : '',
     languageNote: languageNoteFor(status),
   };

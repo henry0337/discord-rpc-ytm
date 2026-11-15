@@ -36,8 +36,13 @@ export interface Track {
   paused: boolean;
 }
 
-export type ExtensionToHost = { type: 'setTrack'; track: Track } | { type: 'clear' };
+export type ExtensionToHost =
+  | { type: 'setTrack'; track: Track }
+  | { type: 'clear' }
+  /** Drop the connection to Discord and try again now instead of waiting for the next retry. */
+  | { type: 'reconnect' };
 
 export type HostToExtension =
   | { type: 'hello'; version: string }
+  /** Sent whenever the connection changes, and once more after every `reconnect` attempt. */
   | { type: 'discord'; connected: boolean };

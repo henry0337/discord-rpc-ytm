@@ -14,6 +14,8 @@ import type { PopupMessage, Status } from './status.ts';
 import type { StateMessage } from './stateReporter.ts';
 
 const RETRY_DELAY_MS = 15_000;
+// The host answers a reconnect request once it has tried; this only covers a host that never does.
+const RECONNECT_TIMEOUT_MS = 10_000;
 
 const tabs = new Map<number, TabEntry>();
 let settings: Settings = DEFAULT_SETTINGS;
@@ -21,6 +23,8 @@ let port: chrome.runtime.Port | undefined;
 let hostConnected = false;
 let hostError: string | null = null;
 let discordConnected = false;
+let reconnecting = false;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let lastFailureAt = -Infinity;
 
 // A service worker can be restarted at any time, so settings are re-read on every start.
@@ -32,6 +36,22 @@ const ready = ext.storage.local.get(SETTING_KEYS).then((stored) => {
 // user picked one explicitly.
 function locale(): string {
   return settings.language === AUTO_LANGUAGE ? ext.i18n.getUILanguage() : settings.language;
+}
+
+function setReconnecting(value: boolean): void {
+  reconnecting = value;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = value ? setTimeout(() => (reconnecting = false), RECONNECT_TIMEOUT_MS) : undefined;
+}
+
+/** Asks the host to retry Discord now. Returns false when there is no host to ask. */
+function reconnectDiscord(): boolean {
+  if (!port || !hostConnected) return false;
+  if (!reconnecting) {
+    setReconnecting(true);
+    port.postMessage({ type: 'reconnect' } satisfies ExtensionToHost);
+  }
+  return true;
 }
 
 function connectHost(): void {
@@ -46,6 +66,7 @@ function connectHost(): void {
       hostError = null;
     } else if (message.type === 'discord') {
       discordConnected = message.connected;
+      setReconnecting(false);
     }
   });
 
@@ -58,6 +79,7 @@ function connectHost(): void {
       port = undefined;
       hostConnected = false;
       discordConnected = false;
+      setReconnecting(false);
       hostError = reason ?? 'The native host stopped unexpectedly';
       lastFailureAt = Date.now();
       setTimeout(sync, RETRY_DELAY_MS);
@@ -70,6 +92,7 @@ function disconnectHost(): void {
   port = undefined;
   hostConnected = false;
   discordConnected = false;
+  setReconnecting(false);
   connection?.disconnect(); // The host exits when stdin closes, which also clears the activity.
 }
 
@@ -103,6 +126,7 @@ function status(): Status {
     host: hostStatus,
     hostError,
     discordConnected,
+    reconnecting,
     now,
     shown: currentTrack() !== null,
     buttonLanguage: resolveLanguage(locale()),
@@ -129,6 +153,13 @@ ext.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   const popupMessage = message as PopupMessage;
   if (popupMessage?.type === 'getStatus') {
     void ready.then(() => sendResponse(status()));
+    return true;
+  }
+  if (popupMessage?.type === 'reconnect') {
+    void ready.then(() => {
+      reconnectDiscord();
+      sendResponse(status());
+    });
     return true;
   }
   if (popupMessage?.type === 'setSettings') {

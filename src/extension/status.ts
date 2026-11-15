@@ -9,6 +9,8 @@ export interface Status {
   host: HostStatus;
   hostError: string | null;
   discordConnected: boolean;
+  /** A manual reconnect to Discord is under way. */
+  reconnecting: boolean;
   /** What the browser is playing, whether or not it is shown on Discord (paused and off included). */
   now: Track | null;
   /** Whether Discord is currently showing it. */
@@ -21,4 +23,7 @@ export interface Status {
 }
 
 /** Messages the popup sends to the background script. */
-export type PopupMessage = { type: 'getStatus' } | { type: 'setSettings'; patch: Partial<Settings> };
+export type PopupMessage =
+  | { type: 'getStatus' }
+  | { type: 'setSettings'; patch: Partial<Settings> }
+  | { type: 'reconnect' };

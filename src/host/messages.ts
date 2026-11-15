@@ -84,6 +84,7 @@ export function parseExtensionMessage(value: unknown): ExtensionToHost | null {
   if (!isRecord(value)) return null;
 
   if (value.type === 'clear') return { type: 'clear' };
+  if (value.type === 'reconnect') return { type: 'reconnect' };
   if (value.type === 'setTrack') {
     const track = parseTrack(value.track);
     return track ? { type: 'setTrack', track } : null;

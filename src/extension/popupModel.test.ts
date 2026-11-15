@@ -28,6 +28,7 @@ const status: Status = {
   host: 'connected',
   hostError: null,
   discordConnected: true,
+  reconnecting: false,
   now: track,
   shown: true,
   buttonLanguage: 'vi',
@@ -65,12 +66,34 @@ test('an idle native host is neither good nor bad', () => {
   assert.equal(banner, null);
 });
 
-test('Discord not running is a warning', () => {
+test('a lost Discord connection is a warning that offers to reconnect', () => {
   const { health, banner } = buildPopupModel({ ...status, discordConnected: false });
 
-  assert.deepEqual(health.discord, { tone: 'warn', text: 'Not running' });
+  assert.deepEqual(health.discord, { tone: 'warn', text: 'Disconnected' });
   assert.equal(banner?.tone, 'warn');
   assert.equal(banner?.command, null);
+  assert.equal(banner?.reconnect, 'idle');
+});
+
+test('while reconnecting, the button is busy and the Discord pill says so', () => {
+  const { health, banner } = buildPopupModel({ ...status, discordConnected: false, reconnecting: true });
+
+  assert.deepEqual(health.discord, { tone: 'busy', text: 'Reconnecting…' });
+  assert.equal(banner?.reconnect, 'busy');
+});
+
+test('only a lost Discord connection offers to reconnect', () => {
+  assert.equal(buildPopupModel(status).banner, null);
+  const unavailable = buildPopupModel({ ...status, host: 'unavailable', hostError: 'x', discordConnected: false });
+  assert.equal(unavailable.banner?.reconnect, null);
+});
+
+test('the card is dimmed and says so while Discord cannot be reached', () => {
+  const { card, note } = buildPopupModel({ ...status, discordConnected: false });
+
+  assert.equal(card?.dim, true);
+  assert.equal(card?.header, 'Not showing on Discord right now');
+  assert.equal(note, '');
 });
 
 test('there is no card when nothing is playing', () => {

@@ -21,6 +21,10 @@ test('parseExtensionMessage accepts a clear message', () => {
   assert.deepEqual(parseExtensionMessage({ type: 'clear' }), { type: 'clear' });
 });
 
+test('parseExtensionMessage accepts a reconnect message', () => {
+  assert.deepEqual(parseExtensionMessage({ type: 'reconnect' }), { type: 'reconnect' });
+});
+
 test('parseExtensionMessage accepts a setTrack message with a valid track', () => {
   const message = { type: 'setTrack', track: validTrack };
 

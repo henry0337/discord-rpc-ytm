@@ -18,6 +18,7 @@ export class DiscordConnection implements ActivitySink {
   private client: Client | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
+  private connected = false;
 
   constructor(options: DiscordConnectionOptions) {
     this.options = options;
@@ -25,6 +26,21 @@ export class DiscordConnection implements ActivitySink {
 
   start(): void {
     void this.connect();
+  }
+
+  /**
+   * Drops the current connection, if any, and tries again right away instead of waiting for the
+   * scheduled retry. Resolves with whether Discord is connected afterwards; if it is not, the
+   * regular retries carry on.
+   */
+  async reconnect(): Promise<boolean> {
+    if (this.stopped) return false;
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    // A live connection is closed first so that the activity is re-sent on the new one.
+    if (this.client) this.handleLost(this.client, 'Reconnecting to Discord on request', false);
+    await this.connect();
+    return this.connected;
   }
 
   async stop(): Promise<void> {
@@ -53,6 +69,7 @@ export class DiscordConnection implements ActivitySink {
     client.on('ready', () => {
       if (this.client !== client) return;
       this.options.log('Connected to Discord');
+      this.connected = true;
       this.options.onConnectionChange(true);
     });
     client.on('disconnected', () => this.handleLost(client, 'Disconnected from Discord'));
@@ -64,14 +81,15 @@ export class DiscordConnection implements ActivitySink {
     }
   }
 
-  private handleLost(client: Client, reason: string): void {
+  private handleLost(client: Client, reason: string, retry = true): void {
     if (this.client !== client) return; // already handled
     this.client = undefined;
+    this.connected = false;
     this.options.log(reason);
     this.options.onConnectionChange(false);
     void client.destroy().catch(() => {});
 
-    if (this.stopped) return;
+    if (this.stopped || !retry) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = undefined;
       void this.connect();

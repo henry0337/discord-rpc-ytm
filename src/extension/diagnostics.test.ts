@@ -9,6 +9,7 @@ const status: Status = {
   host: 'connected',
   hostError: null,
   discordConnected: true,
+  reconnecting: false,
   now: {
     title: 'Lycoris',
     artist: 'auritni',

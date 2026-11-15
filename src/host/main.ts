@@ -81,6 +81,12 @@ export function runHost(): void {
         log(`Ignoring unrecognised message: ${JSON.stringify(raw)}`);
       } else if (message.type === 'setTrack') {
         controller.setTrack(message.track);
+      } else if (message.type === 'reconnect') {
+        void connection.reconnect().then((connected) => {
+          // Report the outcome even when nothing changed, so the popup stops showing "reconnecting".
+          discordConnected = connected;
+          send({ type: 'discord', connected });
+        });
       } else {
         controller.setTrack(null);
       }
