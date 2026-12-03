@@ -4,6 +4,7 @@
   "private": true,
   "description": "Discord Rich Presence for YouTube Music (web) via a browser extension and a native messaging host",
   "type": "module",
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
@@ -15,13 +16,10 @@
     "@xhayper/discord-rpc": "^1.5.1"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.7",
-    "@types/node": "^26.6.6",
-    "discord-api-types": "^0.38.56",
-    "esbuild": "^0.28.2",
-    "typescript": "^7.0.2"
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true
+    "@types/chrome": "^0.3",
+    "@types/node": "^26",
+    "discord-api-types": "^0.38",
+    "esbuild": "^0.28",
+    "typescript": "^7"
   }
 }

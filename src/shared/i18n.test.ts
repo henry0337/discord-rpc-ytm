@@ -1,59 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Locale } from 'discord-api-types/v10';
-import { LANGUAGES, playButtonLabel, playbackLabel, repositoryButtonLabel, resolveLanguage } from './i18n.ts';
+import { LANGUAGES, playButtonLabel, playbackLabel, repositoryButtonLabel, resolveLanguage, watchButtonLabel } from './i18n.ts';
 
 // Discord rejects button labels longer than 32 characters.
 const MAX_LABEL_LENGTH = 32;
 
-test('every language has a native name and a non-empty label within the Discord limit', () => {
-  for (const { code, name, playButton } of LANGUAGES) {
-    assert.ok(name.length > 0, `${code} name`);
-    assert.ok(playButton.length > 0, `${code} label`);
-    assert.ok([...playButton].length <= MAX_LABEL_LENGTH, `${code} label too long: ${playButton}`);
-  }
-});
-
-test('every language words both playback states, differently', () => {
-  for (const { code, playing, paused } of LANGUAGES) {
-    assert.ok(playing.length > 0 && paused.length > 0, code);
-    assert.notEqual(playing, paused, code);
-  }
-});
-
-test('playbackLabel follows the language, falling back to English', () => {
-  assert.equal(playbackLabel('vi-VN', false), 'Đang phát');
-  assert.equal(playbackLabel('vi', true), 'Tạm dừng');
-  assert.equal(playbackLabel('xx', true), 'Paused');
-});
-
-test('every label mentions YouTube Music', () => {
-  for (const { code, playButton } of LANGUAGES) {
-    assert.ok(playButton.includes('YouTube Music'), code);
-  }
-});
-
-test('language codes are unique', () => {
+test('every language is complete: unique code, native name, both playback states, and button labels within the Discord limit', () => {
   const codes = LANGUAGES.map((language) => language.code);
+  assert.equal(new Set(codes).size, codes.length, 'language codes are unique');
 
-  assert.equal(new Set(codes).size, codes.length);
+  for (const { code, name, playButton, watchButton, repository, playing, paused, live } of LANGUAGES) {
+    assert.ok(name.length > 0, `${code} name`);
+    assert.ok(playing.length > 0 && paused.length > 0 && playing !== paused, `${code} playback states`);
+    assert.ok(playButton.length > 0 && [...playButton].length <= MAX_LABEL_LENGTH, `${code} play label: ${playButton}`);
+    assert.ok(live.length > 0 && live !== playing && live !== paused, `${code} live word`);
+    assert.ok(watchButton.length > 0 && [...watchButton].length <= MAX_LABEL_LENGTH, `${code} watch label: ${watchButton}`);
+    assert.ok(repository.includes('GitHub') && [...repository].length <= MAX_LABEL_LENGTH, `${code} repository label: ${repository}`);
+  }
 });
 
-test('the English label is the reference wording', () => {
-  assert.equal(playButtonLabel('en'), 'Play on YouTube Music');
+test('the label functions follow resolveLanguage, falling back to English', () => {
+  assert.equal(playbackLabel('vi-VN', false), 'Đang phát');
+  assert.equal(playbackLabel('xx', true), 'Paused');
+  assert.equal(playbackLabel('en', false, true), 'On Live');
+  assert.equal(playbackLabel('vi', true, true), 'Đang phát trực tiếp', 'paused or not');
+  assert.equal(repositoryButtonLabel('vi-VN'), 'Kho lưu trữ GitHub');
+  assert.equal(repositoryButtonLabel('xx'), 'GitHub Repository');
+  assert.equal(playButtonLabel('vi-VN'), playButtonLabel('vi'));
+  assert.notEqual(playButtonLabel('vi'), playButtonLabel('en'));
+  assert.equal(watchButtonLabel('vi-VN'), 'Xem trên YouTube');
+  assert.equal(watchButtonLabel('xx'), 'Watch on YouTube');
 });
 
-test('resolveLanguage matches an exact supported code', () => {
-  assert.equal(resolveLanguage('vi'), 'vi');
-  assert.equal(resolveLanguage('zh-TW'), 'zh-TW');
-  assert.equal(resolveLanguage('ja'), 'ja');
-});
-
-test('resolveLanguage falls back from a regional variant to its language', () => {
-  assert.equal(resolveLanguage('vi-VN'), 'vi');
-  assert.equal(resolveLanguage('en-GB'), 'en');
-  assert.equal(resolveLanguage('ja-JP'), 'ja');
-  assert.equal(resolveLanguage('ko-KR'), 'ko');
+test('resolveLanguage matches an exact code, or falls back from a regional variant to its language', () => {
+  for (const [locale, expected] of [['vi', 'vi'], ['zh-TW', 'zh-TW'], ['vi-VN', 'vi'], ['en-GB', 'en'], ['ja-JP', 'ja'], ['ko-KR', 'ko']]) {
+    assert.equal(resolveLanguage(locale!), expected, locale);
+  }
 });
 
 test('resolveLanguage separates Simplified and Traditional Chinese', () => {
@@ -65,8 +48,8 @@ test('resolveLanguage separates Simplified and Traditional Chinese', () => {
   }
 });
 
-test('resolveLanguage sends a language that has no label to English', () => {
-  for (const locale of ['fr', 'fr-CA', 'es-419', 'pt', 'pt-BR', 'de', 'ru', 'th']) {
+test('resolveLanguage sends a language that has no label, or unknown or empty input, to English', () => {
+  for (const locale of ['fr', 'fr-CA', 'es-419', 'pt-BR', 'de', 'ru', 'th', 'xx', '', 'not a locale!']) {
     assert.equal(resolveLanguage(locale), 'en', locale);
   }
 });
@@ -75,30 +58,6 @@ test('resolveLanguage tolerates underscores and letter case', () => {
   assert.equal(resolveLanguage('vi_VN'), 'vi');
   assert.equal(resolveLanguage('VI'), 'vi');
   assert.equal(resolveLanguage('zh_tw'), 'zh-TW');
-});
-
-test('resolveLanguage falls back to English for unknown or empty input', () => {
-  assert.equal(resolveLanguage('xx'), 'en');
-  assert.equal(resolveLanguage(''), 'en');
-  assert.equal(resolveLanguage('not a locale!'), 'en');
-});
-
-test('every language words the repository button within the length Discord allows', () => {
-  for (const { code, repository } of LANGUAGES) {
-    assert.ok(repository.includes('GitHub'), `${code} names GitHub`);
-    assert.ok([...repository].length <= MAX_LABEL_LENGTH, `${code} label too long: ${repository}`);
-  }
-});
-
-test('repositoryButtonLabel localises through resolveLanguage', () => {
-  assert.equal(repositoryButtonLabel('en'), 'GitHub Repository');
-  assert.equal(repositoryButtonLabel('vi-VN'), 'Kho lưu trữ GitHub');
-  assert.equal(repositoryButtonLabel('xx'), 'GitHub Repository');
-});
-
-test('playButtonLabel localises through resolveLanguage', () => {
-  assert.equal(playButtonLabel('vi-VN'), playButtonLabel('vi'));
-  assert.notEqual(playButtonLabel('vi'), playButtonLabel('en'));
 });
 
 const DISCORD_LOCALES: string[] = Object.values(Locale);

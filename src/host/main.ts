@@ -2,14 +2,19 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { HostToExtension } from '../shared/protocol.ts';
-import { DiscordConnection } from './discordConnection.ts';
-import { parseExtensionMessage } from './messages.ts';
-import { encodeMessage, MessageDecoder } from './nativeMessaging.ts';
-import { PresenceController, type ActivitySink } from './presenceController.ts';
+import { DiscordConnection } from './discord/discordConnection.ts';
+import { parseExtensionMessage } from './messaging/messages.ts';
+import { encodeMessage, MessageDecoder } from './messaging/nativeMessaging.ts';
+import { ActivityRouter } from './discord/activityRouter.ts';
+import { PresenceController } from './discord/presenceController.ts';
 
 declare const __VERSION__: string;
+declare const __BUILD__: string;
 
-const DISCORD_CLIENT_ID = '1556022226644377782';
+// Discord words an activity after the name of the application that sets it, so songs ("Listening to
+// YouTube Music") and videos ("Watching YouTube") each have an application of their own.
+const MUSIC_CLIENT_ID = '1556022226644377782';
+const VIDEO_CLIENT_ID = '1578108541473001522';
 // Discord rate-limits activity updates; stay comfortably below the limit.
 const MIN_UPDATE_INTERVAL_MS = 2000;
 
@@ -37,30 +42,23 @@ export function runHost(): void {
   } catch {
     // See log().
   }
-  log(`Host ${__VERSION__} started (pid ${process.pid})`);
+  log(`Host ${__VERSION__}+${__BUILD__} started (pid ${process.pid})`);
 
   let discordConnected = false;
-  const connection = new DiscordConnection({
-    clientId: DISCORD_CLIENT_ID,
-    log,
-    onConnectionChange: (connected) => {
-      controller.setConnected(connected);
-      if (connected === discordConnected) return;
-      discordConnected = connected;
-      send({ type: 'discord', connected });
-    },
-  });
-  const loggedConnection: ActivitySink = {
-    async set(activity) {
-      log(`Setting activity: ${String(activity.details)} — ${String(activity.state)}`);
-      await connection.set(activity);
-    },
-    async clear() {
-      log('Clearing activity');
-      await connection.clear();
-    },
+  // Discord counts as connected only when both applications are, so that neither kind of activity
+  // is ever sent into a connection that is not there yet.
+  const onConnectionChange = (): void => {
+    router.reset();
+    const connected = music.isConnected && video.isConnected;
+    controller.setConnected(connected);
+    if (connected === discordConnected) return;
+    discordConnected = connected;
+    send({ type: 'discord', connected });
   };
-  const controller = new PresenceController(loggedConnection, {
+  const music = new DiscordConnection({ clientId: MUSIC_CLIENT_ID, log, onConnectionChange });
+  const video = new DiscordConnection({ clientId: VIDEO_CLIENT_ID, log, onConnectionChange });
+  const router = new ActivityRouter({ listening: music, watching: video }, log);
+  const controller = new PresenceController(router, {
     minIntervalMs: MIN_UPDATE_INTERVAL_MS,
     log,
   });
@@ -82,10 +80,10 @@ export function runHost(): void {
       } else if (message.type === 'setTrack') {
         controller.setTrack(message.track);
       } else if (message.type === 'reconnect') {
-        void connection.reconnect().then((connected) => {
+        void Promise.all([music.reconnect(), video.reconnect()]).then(([musicUp, videoUp]) => {
           // Report the outcome even when nothing changed, so the popup stops showing "reconnecting".
-          discordConnected = connected;
-          send({ type: 'discord', connected });
+          discordConnected = musicUp && videoUp;
+          send({ type: 'discord', connected: discordConnected });
         });
       } else {
         controller.setTrack(null);
@@ -100,9 +98,10 @@ export function runHost(): void {
 
   function shutdown(): void {
     log('Shutting down');
-    void connection.stop().finally(() => process.exit(0));
+    void Promise.all([music.stop(), video.stop()]).finally(() => process.exit(0));
   }
 
   send({ type: 'hello', version: __VERSION__ });
-  connection.start();
+  music.start();
+  video.start();
 }

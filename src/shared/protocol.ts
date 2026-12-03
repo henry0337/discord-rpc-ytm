@@ -12,7 +12,11 @@ export interface TrackButton {
   url: string;
 }
 
+/** `listening`: a song, shown as "Listening to". `watching`: a video, shown as "Watching". */
+export type TrackKind = 'listening' | 'watching';
+
 export interface Track {
+  kind: TrackKind;
   title: string;
   /** All artists, already joined for display (e.g. "A, B, C"). */
   artist: string;
@@ -28,7 +32,12 @@ export interface Track {
   /** Label of the repository button, in the user's language; the host falls back to English without it. */
   repositoryLabel: string | null;
   button: TrackButton | null;
-  /** Epoch ms at which the track (virtually) started, i.e. now - position. Null: no progress bar. */
+  /** A live stream: it has no end, so the start only drives an "elapsed" clock, even while paused. */
+  live: boolean;
+  /**
+   * Epoch ms at which the track (virtually) started, i.e. now - position; for a live stream, when it
+   * went live. Null: no progress bar or clock.
+   */
   startTimestampMs: number | null;
   /** Epoch ms at which the track will end. Null: no progress bar. */
   endTimestampMs: number | null;

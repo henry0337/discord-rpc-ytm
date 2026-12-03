@@ -1,4 +1,4 @@
-import { install, uninstall } from './install.ts';
+import { install, uninstall } from './install/install.ts';
 import { runHost } from './main.ts';
 
 const args = process.argv.slice(2);

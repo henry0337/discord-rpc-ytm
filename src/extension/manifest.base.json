@@ -15,7 +15,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://music.youtube.com/*"
+        "https://music.youtube.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": [
         "page.js"
@@ -25,7 +26,8 @@
     },
     {
       "matches": [
-        "https://music.youtube.com/*"
+        "https://music.youtube.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": [
         "content.js"
